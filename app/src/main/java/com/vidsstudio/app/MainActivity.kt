@@ -311,6 +311,53 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("إغلاق", null).show()
     }
 
+    /** إدارة حسابات جوجل للتبديل السريع في Vids */
+    private fun showAccounts() {
+        val list = Accounts.list(this)
+        val cur = Accounts.current(this)
+        val items = list.mapIndexed { i, e -> (if (i == cur) "● " else "○ ") + e }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("حسابات Vids")
+            .apply {
+                if (items.isEmpty()) setMessage(
+                    "أضف بريد كل حساب جوجل تستعمله في Vids.\n\n" +
+                    "عند انتهاء الحد اليومي لحساب، اضغط 👤 في اللوحة العائمة فيُفتح Vids بالحساب التالي وتكمل من نفس المشهد.\n\n" +
+                    "مهم: كل حساب يجب أن يكون مُضافاً مسبقاً في Chrome (صورة الحساب ← إضافة حساب)."
+                )
+                else setItems(items) { _, which ->
+                    AlertDialog.Builder(this@MainActivity).setTitle(list[which])
+                        .setPositiveButton("فتح Vids بهذا الحساب") { _, _ ->
+                            if (android.provider.Settings.canDrawOverlays(this@MainActivity)) FloatingPanelService.start(this@MainActivity)
+                            Accounts.open(this@MainActivity, which)
+                        }
+                        .setNeutralButton("حذف") { _, _ ->
+                            list.removeAt(which); Accounts.save(this@MainActivity, list); showAccounts()
+                        }
+                        .setNegativeButton("رجوع") { _, _ -> showAccounts() }.show()
+                }
+            }
+            .setPositiveButton("➕ إضافة حساب") { _, _ ->
+                val input = EditText(this).apply {
+                    hint = "name@gmail.com"
+                    inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+                    textDirection = View.TEXT_DIRECTION_LTR
+                }
+                val box = FrameLayout(this).apply { setPadding(48, 16, 48, 0); addView(input) }
+                AlertDialog.Builder(this).setTitle("بريد حساب جوجل").setView(box)
+                    .setPositiveButton("حفظ") { _, _ ->
+                        val e = input.text.toString().trim()
+                        if (e.contains("@")) { list.add(e); Accounts.save(this, list) } else toast("بريد غير صالح")
+                        showAccounts()
+                    }
+                    .setNegativeButton("إلغاء") { _, _ -> showAccounts() }.show()
+            }
+            .setNeutralButton("اختيار من جوجل") { _, _ ->
+                ChromeVids.open(this, Accounts.CHOOSER, copyScene = false)
+            }
+            .setNegativeButton("إغلاق", null)
+            .show()
+    }
+
     private fun chromeMode() = prefs.getBoolean("chrome_mode", true)
 
     /** الصفحة الرئيسية: Vids داخل التطبيق، أو صفحة بداية محلية في وضع Chrome */
@@ -335,6 +382,7 @@ class MainActivity : AppCompatActivity() {
             <button class="b" onclick="VidsStudio.openVids()">افتح Google Vids</button>
             <button class="b g" onclick="VidsStudio.scenes()">${if (active) "تعديل المشاهد" else "جهّز المشاهد (الصق البرومبت)"}</button>
             <button class="b o" onclick="VidsStudio.merge()">دمج المقاطع المنزّلة</button>
+            <button class="b o" onclick="VidsStudio.accounts()">👤 الحسابات</button>
             ${if (!BuildConfig.AUTO) ""
               else if (VidsAutomator.isEnabled(this)) "<p>✅ الإنشاء التلقائي مفعّل</p>"
               else "<button class=\"b o\" onclick=\"VidsStudio.enableAuto()\">⚙️ فعّل الإنشاء التلقائي</button>"}
@@ -468,6 +516,9 @@ class MainActivity : AppCompatActivity() {
         fun toast(msg: String) { main.post { this@MainActivity.toast(msg) } }
 
         @JavascriptInterface
+        fun accounts() { main.post { showAccounts() } }
+
+        @JavascriptInterface
         fun paste() { main.post { pasteFromClipboard() } }
 
         @JavascriptInterface
@@ -578,6 +629,7 @@ class MainActivity : AppCompatActivity() {
             if (desktop) "التبديل إلى وضع الجوال" else "التبديل إلى وضع سطح المكتب",
             "إظهار لوحة الأزرار العائمة",
             "تفعيل الإنشاء التلقائي",
+            "👤 الحسابات (التبديل عند انتهاء الحد اليومي)",
             "مسح بيانات الجلسة"
         )
         AlertDialog.Builder(this).setItems(items) { _, which ->
@@ -594,7 +646,8 @@ class MainActivity : AppCompatActivity() {
                 }
                 4 -> openChromeWithPanel()
                 5 -> showAutomatorSetup()
-                6 -> AlertDialog.Builder(this)
+                6 -> showAccounts()
+                7 -> AlertDialog.Builder(this)
                     .setMessage("سيتم تسجيل خروجك من حساب جوجل داخل التطبيق. متابعة؟")
                     .setPositiveButton("مسح") { _, _ ->
                         CookieManager.getInstance().removeAllCookies(null)

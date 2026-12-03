@@ -107,6 +107,13 @@ class FloatingPanelService : Service() {
         btn("▶ إنشاء", 0xFF1A73E8.toInt(), 1f, SceneActions.GENERATE)
         btn("📋", 0xFF5F6368.toInt(), 0.5f, SceneActions.COPY)
         btn("↩", 0xFF5F6368.toInt(), 0.5f, SceneActions.PREV)
+        // تبديل الحساب عند انتهاء الحد اليومي
+        row.addView(Button(this).apply {
+            text = "👤"; textSize = 14f; setTextColor(0xFFFFFFFF.toInt()); minHeight = 0; minimumHeight = 0
+            setPadding(dp(2), 0, dp(2), 0)
+            background = GradientDrawable().apply { setColor(0xFF7B1FA2.toInt()); cornerRadius = dp(20).toFloat() }
+            setOnClickListener { render(Accounts.next(this@FloatingPanelService)) }
+        }, LinearLayout.LayoutParams(0, dp(44), 0.5f).apply { marginEnd = dp(5) })
         row.addView(Button(this).apply {
             text = "✕"; textSize = 13f; setTextColor(0xFFFFFFFF.toInt()); minHeight = 0; minimumHeight = 0
             background = GradientDrawable().apply { setColor(0xFFB3261E.toInt()); cornerRadius = dp(20).toFloat() }
