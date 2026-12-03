@@ -62,6 +62,34 @@ class MainActivity : AppCompatActivity() {
         fileCallback = null
     }
 
+    /** الحقل الذي سيُملأ بنص الملف (نافذة المشاهد المفتوحة) */
+    private var fileTarget: EditText? = null
+
+    private val openPromptFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        thread {
+            try {
+                val text = FileText.read(this, uri)
+                main.post {
+                    val target = fileTarget
+                    if (target != null) {
+                        target.setText(text)
+                        toast("فُتح: ${FileText.displayName(this, uri)}")
+                    } else {
+                        prefs.edit().putString("q_text", text).apply()
+                        showScenesDialog()
+                    }
+                }
+            } catch (e: Exception) {
+                main.post { toast(e.message ?: "تعذّرت قراءة الملف") }
+            }
+        }
+    }
+
+    private fun pickPromptFile() = openPromptFile.launch(arrayOf(
+        "text/*", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/octet-stream"
+    ))
+
     private val pickVideoForFrame = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) extractLastFrame(uri)
     }
@@ -108,6 +136,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (chromeMode() && (web.url ?: "").startsWith("https://vidsstudio.local")) loadStart()
         if (QueueStore.isActive(this) && steps.isNotEmpty()) {
             stepIndex = QueueStore.index(this).coerceIn(0, steps.lastIndex)
             renderRunner()
@@ -237,6 +266,26 @@ class MainActivity : AppCompatActivity() {
         main.postDelayed({ rejectShown = false }, 3000)
     }
 
+    /** شرح تفعيل خدمة الإنشاء التلقائي (إمكانية الوصول) */
+    private fun showAutomatorSetup() {
+        val on = VidsAutomator.isEnabled(this)
+        AlertDialog.Builder(this)
+            .setTitle(if (on) "الإنشاء التلقائي مفعّل ✓" else "تفعيل الإنشاء التلقائي")
+            .setMessage(
+                "حتى يكتب التطبيق المشهد في Vids ويضغط «إنشاء» بنفسه داخل Chrome:\n\n" +
+                "1) في الصفحة التالية اختر «التطبيقات المثبّتة» أو «الخدمات المنزّلة».\n" +
+                "2) اختر «Vids Studio — الإنشاء التلقائي» وفعّله.\n\n" +
+                "إن ظهر «إعداد مقيّد» (أندرويد 13+): ارجع ← اضغط مطولاً على أيقونة التطبيق ← معلومات التطبيق ← ⋮ أعلى الشاشة ← «السماح بالإعدادات المقيّدة»، ثم أعد المحاولة."
+            )
+            .setPositiveButton("فتح الإعدادات") { _, _ ->
+                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+            .setNeutralButton("معلومات التطبيق") { _, _ ->
+                startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
+            .setNegativeButton("إغلاق", null).show()
+    }
+
     private fun chromeMode() = prefs.getBoolean("chrome_mode", true)
 
     /** الصفحة الرئيسية: Vids داخل التطبيق، أو صفحة بداية محلية في وضع Chrome */
@@ -256,14 +305,17 @@ class MainActivity : AppCompatActivity() {
             </style></head><body>
             <h1>🎬 Vids Studio</h1>
             <p>يُفتح Google Vids في Chrome حيث حسابك مسجّل، وفي أسفله أزرار المشاهد.</p>
+            <button class="b" style="background:#7B1FA2" onclick="VidsStudio.openFile()">📄 افتح ملف البرومبت</button>
             <button class="b" onclick="VidsStudio.openVids()">افتح Google Vids</button>
             <button class="b g" onclick="VidsStudio.scenes()">${if (active) "تعديل المشاهد" else "جهّز المشاهد (الصق البرومبت)"}</button>
             <button class="b o" onclick="VidsStudio.merge()">دمج المقاطع المنزّلة</button>
+            ${if (VidsAutomator.isEnabled(this)) "<p>✅ الإنشاء التلقائي مفعّل</p>"
+              else "<button class=\"b o\" onclick=\"VidsStudio.enableAuto()\">⚙️ فعّل الإنشاء التلقائي</button>"}
             <div class="card"><b>الطريقة</b><ol>
-              <li>«جهّز المشاهد» والصق البرومبت بكل مشاهده.</li>
-              <li>«افتح Google Vids» — المشهد الأول يُنسخ تلقائياً.</li>
-              <li>الصقه في حقل الوصف واضغط إنشاء، ثم نزّل المقطع.</li>
-              <li>اضغط «التالي + نسخ» أسفل Chrome للمشهد التالي.</li>
+              <li>«افتح ملف البرومبت» — يقسّمه إلى مشاهد (≤30ث) ← ابدأ.</li>
+              <li>«افتح Google Vids» وافتح مشروعاً ← لوحة «إنشاء فيديو من الذكاء الاصطناعي».</li>
+              <li>اضغط «▶ إنشاء» أسفل الشاشة — يكتب المشهد ويضغط الإنشاء.</li>
+              <li>بعد انتهائه اضغط «إنشاء التالي» — يكمل بنفس الشخصيات.</li>
               <li>في النهاية: «دمج» ← إضافة ← ترتيب حسب وقت التنزيل ← دمج وتحميل.</li>
             </ol></div>
             </body></html>
@@ -390,6 +442,12 @@ class MainActivity : AppCompatActivity() {
         fun toast(msg: String) { main.post { this@MainActivity.toast(msg) } }
 
         @JavascriptInterface
+        fun openFile() { main.post { fileTarget = null; pickPromptFile() } }
+
+        @JavascriptInterface
+        fun enableAuto() { main.post { showAutomatorSetup() } }
+
+        @JavascriptInterface
         fun openVids() { main.post { ChromeVids.open(this@MainActivity) } }
 
         @JavascriptInterface
@@ -490,6 +548,7 @@ class MainActivity : AppCompatActivity() {
             if (chromeMode()) "تجربة Vids داخل التطبيق (قد يرفض جوجل الدخول)" else "العودة إلى وضع Chrome (مستحسن)",
             if (desktop) "التبديل إلى وضع الجوال" else "التبديل إلى وضع سطح المكتب",
             "لوحة المشاهد العائمة فوق أي تطبيق",
+            "تفعيل الإنشاء التلقائي",
             "مسح بيانات الجلسة"
         )
         AlertDialog.Builder(this).setItems(items) { _, which ->
@@ -505,7 +564,8 @@ class MainActivity : AppCompatActivity() {
                     applyUserAgent(); web.reload()
                 }
                 4 -> openChromeWithPanel()
-                5 -> AlertDialog.Builder(this)
+                5 -> showAutomatorSetup()
+                6 -> AlertDialog.Builder(this)
                     .setMessage("سيتم تسجيل خروجك من حساب جوجل داخل التطبيق. متابعة؟")
                     .setPositiveButton("مسح") { _, _ ->
                         CookieManager.getInstance().removeAllCookies(null)
@@ -526,6 +586,8 @@ class MainActivity : AppCompatActivity() {
         val style = v.findViewById<EditText>(R.id.styleText)
         val auto = v.findViewById<CheckBox>(R.id.autoGenerate)
         val preview = v.findViewById<TextView>(R.id.scenesPreview)
+        fileTarget = text
+        v.findViewById<MaterialButton>(R.id.btnOpenFile).setOnClickListener { pickPromptFile() }
 
         text.setText(prefs.getString("q_text", ""))
         sec.setText(prefs.getInt("q_sec", 30).toString())
@@ -537,15 +599,19 @@ class MainActivity : AppCompatActivity() {
             val s = (sec.text.toString().toIntOrNull() ?: 30).coerceIn(1, ScenePlanner.MAX_SCENE_SECONDS)
             val c = (clip.text.toString().toIntOrNull() ?: 8).coerceIn(2, ScenePlanner.MAX_SCENE_SECONDS)
             val scenes = ScenePlanner.parse(text.text.toString(), s)
-            return ScenePlanner.plan(scenes, c, style.text.toString(), extendTemplate())
+            return ScenePlanner.plan(scenes, c, style.text.toString(), extendTemplate(),
+                ScenePlanner.characterBible(text.text.toString()))
         }
 
         val refresh = {
             val st = build()
             val scenesCount = st.map { it.scene.number }.distinct().size
             val total = st.sumOf { it.seconds }
+            val bible = ScenePlanner.characterBible(text.text.toString())
             preview.text = if (st.isEmpty()) "" else
-                "$scenesCount مشهد ← ${st.size} مقطع بالترتيب • المدة الكلية ≈ ${total / 60}:%02d".format(total % 60)
+                "$scenesCount مشهد ← ${st.size} مقطع بالترتيب • المدة الكلية ≈ ${total / 60}:%02d".format(total % 60) +
+                (if (bible.isNotBlank()) "\n👥 الشخصيات تُضاف لكل مشهد: " + bible.take(90) + (if (bible.length > 90) "…" else "")
+                 else "\n💡 اكتب وصف الشخصيات قبل «مشهد 1» لتبقى نفسها في كل المقاطع")
         }
         val watcher = object : TextWatcher {
             override fun afterTextChanged(s: Editable?) = refresh()
@@ -608,8 +674,7 @@ class MainActivity : AppCompatActivity() {
         if (!prefs.getBoolean("q_active", false)) return
         val s = prefs.getInt("q_sec", 30).coerceIn(1, ScenePlanner.MAX_SCENE_SECONDS)
         val c = prefs.getInt("q_clip", 8).coerceIn(2, ScenePlanner.MAX_SCENE_SECONDS)
-        val scenes = ScenePlanner.parse(prefs.getString("q_text", "") ?: "", s)
-        steps = ScenePlanner.plan(scenes, c, prefs.getString("q_style", "") ?: "", extendTemplate())
+        steps = QueueStore.steps(this)
         stepIndex = prefs.getInt("q_index", 0).coerceIn(0, (steps.size - 1).coerceAtLeast(0))
         autoGenerate = prefs.getBoolean("q_auto", false)
         renderRunner()

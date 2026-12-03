@@ -84,8 +84,8 @@ object SceneNotifier {
             b.setContentTitle("${s.label()}  (${i + 1}/${steps.size})")
                 .setContentText(s.prompt)
                 .setStyle(Notification.BigTextStyle().bigText(s.prompt))
-                .addAction(Notification.Action.Builder(null, "📋 نسخ", action(ctx, R.id.ct_copy, 31)).build())
-                .addAction(Notification.Action.Builder(null, "التالي + نسخ", action(ctx, R.id.ct_next, 32)).build())
+                .addAction(Notification.Action.Builder(null, "▶ إنشاء", action(ctx, R.id.ct_gen, 31)).build())
+                .addAction(Notification.Action.Builder(null, "إنشاء التالي", action(ctx, R.id.ct_next, 32)).build())
         }
         b.addAction(Notification.Action.Builder(null, "إنهاء", stop).build())
         return b.build()

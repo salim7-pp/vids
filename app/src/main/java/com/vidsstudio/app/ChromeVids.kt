@@ -35,7 +35,7 @@ object ChromeVids {
             .setDefaultColorSchemeParams(colors)
             .setShowTitle(true)
             .setUrlBarHidingEnabled(false)
-            .setSecondaryToolbarViews(toolbar, intArrayOf(R.id.ct_copy, R.id.ct_next, R.id.ct_prev), clickIntent)
+            .setSecondaryToolbarViews(toolbar, intArrayOf(R.id.ct_gen, R.id.ct_next, R.id.ct_copy, R.id.ct_prev), clickIntent)
             .build()
 
         // نفضّل Chrome لأنه المتصفح الذي يدعم الشريط السفلي وفيه حسابك غالباً
@@ -69,20 +69,20 @@ object ChromeVids {
     }
 }
 
-/** يستقبل ضغطات أزرار الشريط السفلي داخل Chrome */
+/** يستقبل ضغطات أزرار الشريط السفلي داخل Chrome وأزرار الإشعار */
 class ToolbarReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val id = intent.getIntExtra(CustomTabsIntent.EXTRA_REMOTEVIEWS_CLICKED_ID, -1)
         val steps = QueueStore.steps(ctx)
         if (!QueueStore.isActive(ctx) || steps.isEmpty()) {
-            Toast.makeText(ctx, "لا توجد مشاهد — ارجع للتطبيق واضغط «مشاهد»", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, "لا توجد مشاهد — ارجع للتطبيق ← جهّز المشاهد (أو افتح ملف البرومبت)", Toast.LENGTH_LONG).show()
             return
         }
         var i = QueueStore.index(ctx).coerceIn(0, steps.lastIndex)
         when (id) {
             R.id.ct_next -> {
                 if (i >= steps.lastIndex) {
-                    Toast.makeText(ctx, "انتهت المشاهد 🎬 ارجع للتطبيق ← دمج", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, "انتهت المشاهد 🎬 نزّل المقاطع ثم: التطبيق ← دمج", Toast.LENGTH_LONG).show()
                     return
                 }
                 i++
@@ -91,10 +91,19 @@ class ToolbarReceiver : BroadcastReceiver() {
         }
         QueueStore.setIndex(ctx, i)
         val s = steps[i]
+        val label = "${s.label()} (${i + 1}/${steps.size})"
         ChromeVids.copy(ctx, s.prompt)
-        Toast.makeText(ctx, "📋 نُسخ ${s.label()}  (${i + 1}/${steps.size})", Toast.LENGTH_LONG).show()
+
+        val generate = id == R.id.ct_gen || id == R.id.ct_next
+        val bot = VidsAutomator.instance
+        when {
+            generate && bot != null -> bot.generate(s, label)
+            generate -> Toast.makeText(ctx,
+                "نُسخ $label — للإنشاء التلقائي فعّل «Vids Studio» في إعدادات إمكانية الوصول (من التطبيق ← المزيد)",
+                Toast.LENGTH_LONG).show()
+            else -> Toast.makeText(ctx, "📋 نُسخ $label", Toast.LENGTH_LONG).show()
+        }
         SceneNotifier.update(ctx)
-        // اهتزاز قصير كتأكيد حتى لو أخفى النظام الرسالة
         try {
             val v = ctx.getSystemService(android.os.Vibrator::class.java)
             v?.vibrate(android.os.VibrationEffect.createOneShot(40, android.os.VibrationEffect.DEFAULT_AMPLITUDE))

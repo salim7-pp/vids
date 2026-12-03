@@ -13,10 +13,11 @@ object QueueStore {
         val p = prefs(ctx)
         val s = p.getInt("q_sec", 30).coerceIn(1, ScenePlanner.MAX_SCENE_SECONDS)
         val c = p.getInt("q_clip", 8).coerceIn(2, ScenePlanner.MAX_SCENE_SECONDS)
-        val scenes = ScenePlanner.parse(p.getString("q_text", "") ?: "", s)
+        val text = p.getString("q_text", "") ?: ""
+        val scenes = ScenePlanner.parse(text, s)
         val ext = PromptStore.all(ctx).firstOrNull()?.body
             ?: "Continue seamlessly from the previous shot: {مشهد}. Next: {حركة}."
-        return ScenePlanner.plan(scenes, c, p.getString("q_style", "") ?: "", ext)
+        return ScenePlanner.plan(scenes, c, p.getString("q_style", "") ?: "", ext, ScenePlanner.characterBible(text))
     }
 
     fun index(ctx: Context) = prefs(ctx).getInt("q_index", 0)

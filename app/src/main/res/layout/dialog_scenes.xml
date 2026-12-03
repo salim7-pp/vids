@@ -13,9 +13,17 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="الصق البرومبت بكل مشاهده. اكتب كل مشهد في سطر يبدأ بـ «مشهد 1:» أو «1.»، أو افصل بين المشاهد بسطر فارغ. يمكنك كتابة مدة المشهد داخله مثل (20 ثانية)."
+            android:text="افتح ملف البرومبت أو الصقه. ما قبل «مشهد 1» (وصف الشخصيات والمكان) يُضاف لكل مشهد لتبقى الشخصيات نفسها. اكتب كل مشهد في سطر يبدأ بـ «مشهد 1:» أو «1.»، أو افصل بين المشاهد بسطر فارغ. يمكنك كتابة مدة المشهد داخله مثل (20 ثانية)."
             android:textColor="#444746"
             android:textSize="13sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnOpenFile"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="📄 فتح ملف البرومبت (txt أو Word)" />
 
         <EditText
             android:id="@+id/scenesText"

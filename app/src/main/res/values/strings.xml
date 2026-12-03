@@ -8,4 +8,6 @@
     <string name="merge">دمج</string>
     <string name="last_frame">آخر لقطة</string>
     <string name="more">المزيد</string>
+    <string name="automator_name">Vids Studio — الإنشاء التلقائي</string>
+    <string name="automator_desc">عند ضغطك «إنشاء» أو «إنشاء التالي» في Vids Studio، تكتب هذه الخدمة برومبت المشهد في حقل الوصف داخل Google Vids (في Chrome) وتضغط زر الإنشاء. لا تجمع أي بيانات ولا تعمل إلا عند ضغطك الزر.</string>
 </resources>

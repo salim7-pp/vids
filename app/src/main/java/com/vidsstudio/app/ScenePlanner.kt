@@ -14,6 +14,9 @@ data class Step(
     val seconds: Int,
     val prompt: String
 ) {
+    /** جزء تالٍ من نفس المشهد → يُنشأ في Vids عبر «إطالة المدة» */
+    val isExtension get() = part > 1
+
     /** اسم الملف عند تنزيل هذا المقطع، يضمن الترتيب عند الدمج */
     fun fileName(ext: String = "mp4") =
         "scene_%02d_part_%d.%s".format(scene.number, part, ext)
@@ -37,7 +40,29 @@ object ScenePlanner {
     )
 
     /** تحليل نص فيه عدة مشاهد. إن لم توجد عناوين، تُعتبر كل فقرة مشهداً. */
-    fun parse(text: String, defaultSeconds: Int): List<Scene> {
+    private fun isHeader(line: String): Boolean {
+        val l = line.trim()
+        return header.matchEntire(l)?.groupValues?.get(1)?.isNotEmpty() == true || numbered.matchEntire(l) != null
+    }
+
+    /**
+     * النص الذي يسبق «مشهد 1» (عنوان، الشخصيات، المكان، الأسلوب) = «مرجع الشخصيات»
+     * ويُضاف إلى كل مشهد حتى تبقى الشخصيات نفسها في كل المقاطع.
+     */
+    fun characterBible(text: String): String {
+        val lines = text.lines()
+        val first = lines.indexOfFirst { isHeader(it) }
+        if (first <= 0) return ""
+        return lines.subList(0, first).map { it.trim() }.filter { it.isNotEmpty() }
+            .joinToString(" ").replace(Regex("\\s+"), " ").trim()
+    }
+
+    fun parse(fullText: String, defaultSeconds: Int): List<Scene> {
+        // إزالة المقدّمة (مرجع الشخصيات) قبل التقسيم
+        val all = fullText.lines()
+        val first = all.indexOfFirst { isHeader(it) }
+        val text = if (first > 0) all.subList(first, all.size).joinToString("\n") else fullText
+
         val blocks = mutableListOf<StringBuilder>()
         var current: StringBuilder? = null
         for (raw in text.lines()) {
@@ -77,7 +102,9 @@ object ScenePlanner {
      * المشهد الأطول من مدة المقطع الواحد يُقسَّم إلى أجزاء، الجزء الأول بنص المشهد
      * والأجزاء التالية تمديد له بقالب التمديد.
      */
-    fun plan(scenes: List<Scene>, clipSeconds: Int, style: String, extendTemplate: String): List<Step> {
+    fun plan(
+        scenes: List<Scene>, clipSeconds: Int, style: String, extendTemplate: String, bible: String = ""
+    ): List<Step> {
         val steps = mutableListOf<Step>()
         val clip = clipSeconds.coerceIn(2, MAX_SCENE_SECONDS)
         for (s in scenes) {
@@ -88,6 +115,9 @@ object ScenePlanner {
                 val base = if (p == 1) s.text
                 else PromptStore.fill(extendTemplate, s.text, "the scene continues naturally (part $p of $parts)")
                 val prompt = buildString {
+                    if (bible.isNotBlank()) append("Characters and setting (keep exactly the same in every clip): ")
+                        .append(bible.trim().trimEnd('.')).append(".\n")
+                    if (s.number > 1 && p == 1) append("Next scene of the same story, same characters with identical faces, hair and outfits. ")
                     append(base)
                     if (style.isNotBlank()) append(". Style: ").append(style.trim())
                     append(". Duration: ${sec} seconds.")
