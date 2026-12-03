@@ -35,8 +35,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val HOME = "https://vids.google.com/"
-        private const val DESKTOP_UA =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     }
 
     private lateinit var web: WebView
@@ -141,8 +139,20 @@ class MainActivity : AppCompatActivity() {
                 } catch (e: Exception) { true }
             }
 
+            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                if (Stealth.isSignInRejected(url)) onSignInRejected()
+            }
+
             override fun onPageFinished(view: WebView, url: String) {
                 swipe.isRefreshing = false
+                if (Stealth.isSignInRejected(url)) { onSignInRejected(); return }
+                // احتياط: كشف الصفحة من نصها إن تغيّر رابطها
+                if (url.contains("accounts.google.com")) {
+                    view.evaluateJavascript(
+                        "(function(){var t=document.body?document.body.innerText:'';" +
+                        "return /(may not be secure|ne sont peut-être pas sécurisés|قد لا يكون آمن|Couldn.t sign you in|Impossible de vous connecter)/i.test(t);})()"
+                    ) { r -> if (r == "true") onSignInRejected() }
+                }
             }
         }
 
@@ -190,12 +200,66 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** الوضع الافتراضي جوال: واجهة Chrome جوال متطابقة بالكامل تمر من فحص جوجل أكثر من وضع سطح المكتب */
     private fun applyUserAgent() {
-        val desktop = prefs.getBoolean("desktop", true)
-        val defaultUa = WebSettings.getDefaultUserAgent(this)
-        // إزالة علامة wv لتقليل رفض تسجيل الدخول من جوجل داخل WebView
-        val mobileUa = defaultUa.replace("; wv", "").replace(Regex("Version/\\d+\\.\\d+ "), "")
-        web.settings.userAgentString = if (desktop) DESKTOP_UA else mobileUa
+        Stealth.apply(web, prefs.getBoolean("desktop2", false))
+    }
+
+    private var rejectShown = false
+
+    /** عند رفض جوجل لتسجيل الدخول: نعرض الحلول بدل الصفحة المسدودة */
+    private fun onSignInRejected() {
+        if (rejectShown) return
+        rejectShown = true
+        val desktop = prefs.getBoolean("desktop2", false)
+        AlertDialog.Builder(this)
+            .setTitle("جوجل رفض تسجيل الدخول هنا")
+            .setMessage(
+                "جوجل يمنع أحياناً تسجيل الدخول داخل التطبيقات.\n\n" +
+                "• «جرّب وضعاً آخر»: يغيّر هوية المتصفح ويعيد المحاولة.\n" +
+                "• «Chrome + اللوحة العائمة» (مضمون): يفتح Vids في Chrome حيث أنت مسجّل أصلاً، " +
+                "وتظهر فوقه لوحة صغيرة بالمشهد الحالي وأزرار نسخ/التالي."
+            )
+            .setPositiveButton("Chrome + اللوحة العائمة") { _, _ -> openChromeWithPanel() }
+            .setNeutralButton("جرّب وضعاً آخر") { _, _ ->
+                prefs.edit().putBoolean("desktop2", !desktop).apply()
+                CookieManager.getInstance().removeAllCookies {
+                    applyUserAgent(); rejectShown = false; web.loadUrl(HOME)
+                }
+            }
+            .setNegativeButton("إغلاق") { _, _ -> rejectShown = false }
+            .show()
+    }
+
+    private val overlayPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (android.provider.Settings.canDrawOverlays(this)) openChromeWithPanel()
+        else toast("بدون إذن «الظهور فوق التطبيقات» لا يمكن عرض اللوحة")
+    }
+
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    /** يفتح Vids في Chrome ويُظهر لوحة المشاهد العائمة فوقه */
+    private fun openChromeWithPanel() {
+        if (!android.provider.Settings.canDrawOverlays(this)) {
+            AlertDialog.Builder(this)
+                .setMessage("لعرض لوحة المشاهد فوق Chrome، فعّل إذن «الظهور فوق التطبيقات» لـ Vids Studio في الصفحة التالية ثم ارجع.")
+                .setPositiveButton("فتح الإعدادات") { _, _ ->
+                    overlayPermission.launch(Intent(
+                        android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    ))
+                }.setNegativeButton("إلغاء", null).show()
+            return
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33) notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        if (!QueueStore.isActive(this)) toast("نصيحة: جهّز المشاهد من زر «مشاهد» لتظهر في اللوحة")
+        FloatingPanelService.start(this)
+
+        val url = Uri.parse(web.url?.takeIf { it.contains("vids.google.com") } ?: HOME)
+        val chrome = Intent(Intent.ACTION_VIEW, url).setPackage("com.android.chrome")
+        try { startActivity(chrome) } catch (e: Exception) {
+            startActivity(Intent(Intent.ACTION_VIEW, url))
+        }
     }
 
     /** إذا كان طابور المشاهد يعمل، يُسمّى الملف حسب ترتيب المشهد */
@@ -370,13 +434,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showMoreMenu() {
-        val desktop = prefs.getBoolean("desktop", true)
+        val desktop = prefs.getBoolean("desktop2", false)
         val items = arrayOf(
             "قوالب الأوامر",
             "الصفحة الرئيسية لـ Vids",
             "إعادة تحميل",
             if (desktop) "التبديل إلى وضع الجوال" else "التبديل إلى وضع سطح المكتب",
-            "فتح Vids في Chrome (إن رفضت جوجل تسجيل الدخول)",
+            "فتح Vids في Chrome + لوحة المشاهد العائمة",
             "مسح بيانات الجلسة"
         )
         AlertDialog.Builder(this).setItems(items) { _, which ->
@@ -385,10 +449,10 @@ class MainActivity : AppCompatActivity() {
                 1 -> web.loadUrl(HOME)
                 2 -> web.reload()
                 3 -> {
-                    prefs.edit().putBoolean("desktop", !desktop).apply()
+                    prefs.edit().putBoolean("desktop2", !desktop).apply()
                     applyUserAgent(); web.reload()
                 }
-                4 -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(web.url ?: HOME)))
+                4 -> openChromeWithPanel()
                 5 -> AlertDialog.Builder(this)
                     .setMessage("سيتم تسجيل خروجك من حساب جوجل داخل التطبيق. متابعة؟")
                     .setPositiveButton("مسح") { _, _ ->

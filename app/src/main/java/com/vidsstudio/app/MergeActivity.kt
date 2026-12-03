@@ -61,6 +61,14 @@ class MergeActivity : AppCompatActivity() {
             }
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = pad / 2 })
         root.addView(row)
+        root.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "ترتيب حسب وقت التنزيل (لمقاطع Chrome)"
+            setOnClickListener {
+                val sorted = clips.sortedBy { modifiedTime(it.uri) }
+                clips.clear(); clips.addAll(sorted); refresh()
+                toast("رُتّبت من الأقدم إلى الأحدث")
+            }
+        })
 
         val opts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         trim30 = CheckBox(this).apply { text = "حدّ 30ث لكل مقطع"; isChecked = true }
@@ -144,6 +152,16 @@ class MergeActivity : AppCompatActivity() {
                 }
                 override fun onError(message: String) { d.dismiss(); toast("فشل الدمج: $message") }
             })
+    }
+
+    private fun modifiedTime(uri: Uri): Long = try {
+        contentResolver.query(uri, arrayOf(android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)
+            ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else 0L } ?: 0L
+    } catch (e: Exception) {
+        try {
+            contentResolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns.DATE_MODIFIED), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getLong(0) * 1000 else 0L } ?: 0L
+        } catch (_: Exception) { 0L }
     }
 
     private fun displayName(uri: Uri): String {
