@@ -92,6 +92,10 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else {
             loadStart()
+            // إذن الإشعارات: لإشعار المشهد الحالي وأزراره
+            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             // وضع Chrome: نفتح Vids مباشرة عند تشغيل التطبيق
             if (chromeMode()) main.postDelayed({ ChromeVids.open(this) }, 400)
         }
@@ -574,6 +578,7 @@ class MainActivity : AppCompatActivity() {
                 steps = st; stepIndex = 0; autoGenerate = auto.isChecked
                 renderRunner()
                 d.dismiss()
+                SceneNotifier.update(this)
                 if (chromeMode()) {
                     loadStart()
                     AlertDialog.Builder(this)

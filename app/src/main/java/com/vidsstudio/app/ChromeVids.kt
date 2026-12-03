@@ -45,6 +45,9 @@ object ChromeVids {
         if (pkg != null) ct.intent.setPackage(pkg)
         ct.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+        // يُبقي التطبيق حيّاً لتصل ضغطات الشريط + إشعار بالأزرار نفسها
+        ChromeSessionService.start(ctx)
+
         try {
             ct.launchUrl(ctx, Uri.parse(url))
         } catch (e: Exception) {
@@ -90,5 +93,11 @@ class ToolbarReceiver : BroadcastReceiver() {
         val s = steps[i]
         ChromeVids.copy(ctx, s.prompt)
         Toast.makeText(ctx, "📋 نُسخ ${s.label()}  (${i + 1}/${steps.size})", Toast.LENGTH_LONG).show()
+        SceneNotifier.update(ctx)
+        // اهتزاز قصير كتأكيد حتى لو أخفى النظام الرسالة
+        try {
+            val v = ctx.getSystemService(android.os.Vibrator::class.java)
+            v?.vibrate(android.os.VibrationEffect.createOneShot(40, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+        } catch (_: Exception) {}
     }
 }
