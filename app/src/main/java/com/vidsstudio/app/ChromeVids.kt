@@ -99,7 +99,8 @@ class ToolbarReceiver : BroadcastReceiver() {
         when {
             generate && bot != null -> bot.generate(s, label)
             generate -> Toast.makeText(ctx,
-                "نُسخ $label — للإنشاء التلقائي فعّل «Vids Studio» في إعدادات إمكانية الوصول (من التطبيق ← المزيد)",
+                if (BuildConfig.AUTO) "نُسخ $label — للإنشاء التلقائي فعّل «Vids Studio» في إعدادات إمكانية الوصول"
+                else "📋 نُسخ $label — الصقه في حقل الوصف واضغط إنشاء",
                 Toast.LENGTH_LONG).show()
             else -> Toast.makeText(ctx, "📋 نُسخ $label", Toast.LENGTH_LONG).show()
         }

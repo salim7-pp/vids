@@ -268,6 +268,15 @@ class MainActivity : AppCompatActivity() {
 
     /** شرح تفعيل خدمة الإنشاء التلقائي (إمكانية الوصول) */
     private fun showAutomatorSetup() {
+        if (!BuildConfig.AUTO) {
+            AlertDialog.Builder(this)
+                .setTitle("الإنشاء التلقائي غير موجود في هذه النسخة")
+                .setMessage("هذه النسخة العادية (lite) بدون إذن إمكانية الوصول حتى لا يحظرها Play Protect.\n\n" +
+                    "الأزرار تنسخ المشهد الصحيح بالترتيب: الصقه في Vids واضغط إنشاء.\n" +
+                    "للإنشاء التلقائي ثبّت نسخة VidsStudio-auto.apk.")
+                .setPositiveButton("حسناً", null).show()
+            return
+        }
         val on = VidsAutomator.isEnabled(this)
         AlertDialog.Builder(this)
             .setTitle(if (on) "الإنشاء التلقائي مفعّل ✓" else "تفعيل الإنشاء التلقائي")
@@ -309,12 +318,13 @@ class MainActivity : AppCompatActivity() {
             <button class="b" onclick="VidsStudio.openVids()">افتح Google Vids</button>
             <button class="b g" onclick="VidsStudio.scenes()">${if (active) "تعديل المشاهد" else "جهّز المشاهد (الصق البرومبت)"}</button>
             <button class="b o" onclick="VidsStudio.merge()">دمج المقاطع المنزّلة</button>
-            ${if (VidsAutomator.isEnabled(this)) "<p>✅ الإنشاء التلقائي مفعّل</p>"
+            ${if (!BuildConfig.AUTO) ""
+              else if (VidsAutomator.isEnabled(this)) "<p>✅ الإنشاء التلقائي مفعّل</p>"
               else "<button class=\"b o\" onclick=\"VidsStudio.enableAuto()\">⚙️ فعّل الإنشاء التلقائي</button>"}
             <div class="card"><b>الطريقة</b><ol>
               <li>«افتح ملف البرومبت» — يقسّمه إلى مشاهد (≤30ث) ← ابدأ.</li>
               <li>«افتح Google Vids» وافتح مشروعاً ← لوحة «إنشاء فيديو من الذكاء الاصطناعي».</li>
-              <li>اضغط «▶ إنشاء» أسفل الشاشة — يكتب المشهد ويضغط الإنشاء.</li>
+              <li>اضغط «▶ إنشاء» أسفل الشاشة — ${if (BuildConfig.AUTO) "يكتب المشهد ويضغط الإنشاء" else "ينسخ المشهد: الصقه واضغط إنشاء في Vids"}.</li>
               <li>بعد انتهائه اضغط «إنشاء التالي» — يكمل بنفس الشخصيات.</li>
               <li>في النهاية: «دمج» ← إضافة ← ترتيب حسب وقت التنزيل ← دمج وتحميل.</li>
             </ol></div>

@@ -11,8 +11,28 @@ android {
         applicationId = "com.vidsstudio.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    // نسختان:
+    //  lite  = بدون خدمة إمكانية الوصول → يُثبَّت دون حظر Play Protect (نسخ + التالي)
+    //  auto  = مع الإنشاء التلقائي (قد يحظرها Play Protect عند التثبيت من خارج المتجر)
+    flavorDimensions += "mode"
+    productFlavors {
+        create("lite") {
+            dimension = "mode"
+            buildConfigField("boolean", "AUTO", "false")
+        }
+        create("auto") {
+            dimension = "mode"
+            versionNameSuffix = "-auto"
+            buildConfigField("boolean", "AUTO", "true")
+        }
     }
 
     buildTypes {
