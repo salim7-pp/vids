@@ -10,7 +10,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import androidx.browser.customtabs.CustomTabsIntent
 
 /**
  * يُبقي التطبيق حيّاً أثناء العمل في Vids داخل Chrome، حتى تصل ضغطات الشريط السفلي
@@ -50,7 +49,7 @@ object SceneNotifier {
         PendingIntent.getBroadcast(
             ctx, req,
             Intent(ctx, ToolbarReceiver::class.java)
-                .putExtra(CustomTabsIntent.EXTRA_REMOTEVIEWS_CLICKED_ID, buttonId),
+                .putExtra(ToolbarReceiver.EXTRA_ACTION, buttonId),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -84,8 +83,8 @@ object SceneNotifier {
             b.setContentTitle("${s.label()}  (${i + 1}/${steps.size})")
                 .setContentText(s.prompt)
                 .setStyle(Notification.BigTextStyle().bigText(s.prompt))
-                .addAction(Notification.Action.Builder(null, "▶ إنشاء", action(ctx, R.id.ct_gen, 31)).build())
-                .addAction(Notification.Action.Builder(null, "إنشاء التالي", action(ctx, R.id.ct_next, 32)).build())
+                .addAction(Notification.Action.Builder(null, "▶ إنشاء", action(ctx, SceneActions.GENERATE, 31)).build())
+                .addAction(Notification.Action.Builder(null, "إنشاء التالي", action(ctx, SceneActions.NEXT, 32)).build())
         }
         b.addAction(Notification.Action.Builder(null, "إنهاء", stop).build())
         return b.build()

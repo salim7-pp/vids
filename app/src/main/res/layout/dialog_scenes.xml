@@ -17,13 +17,28 @@
             android:textColor="#444746"
             android:textSize="13sp" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnOpenFile"
-            style="@style/Widget.Material3.Button.TonalButton"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="📄 فتح ملف البرومبت (txt أو Word)" />
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPaste"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="📋 لصق المنسوخ" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOpenFile"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="📄 فتح ملف" />
+        </LinearLayout>
 
         <EditText
             android:id="@+id/scenesText"

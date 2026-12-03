@@ -86,6 +86,22 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** يقرأ البرومبت المنسوخ من الحافظة */
+    private fun clipboardText(): String {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = cm.primaryClip ?: return ""
+        return (0 until clip.itemCount).joinToString("\n") { clip.getItemAt(it).coerceToText(this).toString() }.trim()
+    }
+
+    /** من صفحة البداية: يأخذ البرومبت المنسوخ ويقسّمه مباشرة */
+    private fun pasteFromClipboard() {
+        val t = clipboardText()
+        if (t.isBlank()) { toast("الحافظة فارغة — انسخ البرومبت كاملاً أولاً"); return }
+        prefs.edit().putString("q_text", t).apply()
+        fileTarget = null
+        showScenesDialog()
+    }
+
     private fun pickPromptFile() = openPromptFile.launch(arrayOf(
         "text/*", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/octet-stream"
     ))
@@ -125,7 +141,7 @@ class MainActivity : AppCompatActivity() {
                 checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
             ) notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             // وضع Chrome: نفتح Vids مباشرة عند تشغيل التطبيق
-            if (chromeMode()) main.postDelayed({ ChromeVids.open(this) }, 400)
+            if (chromeMode()) main.postDelayed({ openChromeWithPanel() }, 400)
         }
     }
 
@@ -262,7 +278,7 @@ class MainActivity : AppCompatActivity() {
         rejectShown = true
         prefs.edit().putBoolean("chrome_mode", true).apply()
         loadStart()
-        ChromeVids.open(this)
+        openChromeWithPanel()
         main.postDelayed({ rejectShown = false }, 3000)
     }
 
@@ -314,7 +330,8 @@ class MainActivity : AppCompatActivity() {
             </style></head><body>
             <h1>🎬 Vids Studio</h1>
             <p>يُفتح Google Vids في Chrome حيث حسابك مسجّل، وفي أسفله أزرار المشاهد.</p>
-            <button class="b" style="background:#7B1FA2" onclick="VidsStudio.openFile()">📄 افتح ملف البرومبت</button>
+            <button class="b" style="background:#7B1FA2" onclick="VidsStudio.paste()">📋 الصق البرومبت المنسوخ</button>
+            <button class="b o" onclick="VidsStudio.openFile()">📄 أو افتح ملف البرومبت</button>
             <button class="b" onclick="VidsStudio.openVids()">افتح Google Vids</button>
             <button class="b g" onclick="VidsStudio.scenes()">${if (active) "تعديل المشاهد" else "جهّز المشاهد (الصق البرومبت)"}</button>
             <button class="b o" onclick="VidsStudio.merge()">دمج المقاطع المنزّلة</button>
@@ -322,7 +339,7 @@ class MainActivity : AppCompatActivity() {
               else if (VidsAutomator.isEnabled(this)) "<p>✅ الإنشاء التلقائي مفعّل</p>"
               else "<button class=\"b o\" onclick=\"VidsStudio.enableAuto()\">⚙️ فعّل الإنشاء التلقائي</button>"}
             <div class="card"><b>الطريقة</b><ol>
-              <li>«افتح ملف البرومبت» — يقسّمه إلى مشاهد (≤30ث) ← ابدأ.</li>
+              <li>انسخ البرومبت كاملاً ← «الصق البرومبت المنسوخ» — يقسّمه إلى مشاهد (≤30ث) ← ابدأ.</li>
               <li>«افتح Google Vids» وافتح مشروعاً ← لوحة «إنشاء فيديو من الذكاء الاصطناعي».</li>
               <li>اضغط «▶ إنشاء» أسفل الشاشة — ${if (BuildConfig.AUTO) "يكتب المشهد ويضغط الإنشاء" else "ينسخ المشهد: الصقه واضغط إنشاء في Vids"}.</li>
               <li>بعد انتهائه اضغط «إنشاء التالي» — يكمل بنفس الشخصيات.</li>
@@ -335,33 +352,28 @@ class MainActivity : AppCompatActivity() {
 
     private val overlayPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (android.provider.Settings.canDrawOverlays(this)) openChromeWithPanel()
-        else toast("بدون إذن «الظهور فوق التطبيقات» لا يمكن عرض اللوحة")
+        else { toast("بدون الإذن تظهر الأزرار في الإشعار فقط"); ChromeVids.open(this) }
     }
 
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
-    /** يفتح Vids في Chrome ويُظهر لوحة المشاهد العائمة فوقه */
+    /** يفتح Vids في Chrome مع لوحة أزرار المشاهد العائمة فوقه */
     private fun openChromeWithPanel() {
         if (!android.provider.Settings.canDrawOverlays(this)) {
             AlertDialog.Builder(this)
-                .setMessage("لعرض لوحة المشاهد فوق Chrome، فعّل إذن «الظهور فوق التطبيقات» لـ Vids Studio في الصفحة التالية ثم ارجع.")
+                .setTitle("إذن واحد مطلوب")
+                .setMessage("أزرار «إنشاء» و«إنشاء التالي» تظهر كلوحة صغيرة فوق Chrome.\n\nفي الصفحة التالية فعّل «الظهور فوق التطبيقات» لـ Vids Studio ثم ارجع.")
                 .setPositiveButton("فتح الإعدادات") { _, _ ->
                     overlayPermission.launch(Intent(
                         android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                         Uri.parse("package:$packageName")
                     ))
-                }.setNegativeButton("إلغاء", null).show()
+                }
+                .setNegativeButton("بدون لوحة") { _, _ -> ChromeVids.open(this) }
+                .show()
             return
         }
-        if (android.os.Build.VERSION.SDK_INT >= 33) notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        if (!QueueStore.isActive(this)) toast("نصيحة: جهّز المشاهد من زر «مشاهد» لتظهر في اللوحة")
-        FloatingPanelService.start(this)
-
-        val url = Uri.parse(web.url?.takeIf { it.contains("vids.google.com") } ?: HOME)
-        val chrome = Intent(Intent.ACTION_VIEW, url).setPackage("com.android.chrome")
-        try { startActivity(chrome) } catch (e: Exception) {
-            startActivity(Intent(Intent.ACTION_VIEW, url))
-        }
+        ChromeVids.open(this)
     }
 
     /** إذا كان طابور المشاهد يعمل، يُسمّى الملف حسب ترتيب المشهد */
@@ -452,13 +464,16 @@ class MainActivity : AppCompatActivity() {
         fun toast(msg: String) { main.post { this@MainActivity.toast(msg) } }
 
         @JavascriptInterface
+        fun paste() { main.post { pasteFromClipboard() } }
+
+        @JavascriptInterface
         fun openFile() { main.post { fileTarget = null; pickPromptFile() } }
 
         @JavascriptInterface
         fun enableAuto() { main.post { showAutomatorSetup() } }
 
         @JavascriptInterface
-        fun openVids() { main.post { ChromeVids.open(this@MainActivity) } }
+        fun openVids() { main.post { openChromeWithPanel() } }
 
         @JavascriptInterface
         fun scenes() { main.post { showScenesDialog() } }
@@ -557,14 +572,14 @@ class MainActivity : AppCompatActivity() {
             "فتح Google Vids في Chrome",
             if (chromeMode()) "تجربة Vids داخل التطبيق (قد يرفض جوجل الدخول)" else "العودة إلى وضع Chrome (مستحسن)",
             if (desktop) "التبديل إلى وضع الجوال" else "التبديل إلى وضع سطح المكتب",
-            "لوحة المشاهد العائمة فوق أي تطبيق",
+            "إظهار لوحة الأزرار العائمة",
             "تفعيل الإنشاء التلقائي",
             "مسح بيانات الجلسة"
         )
         AlertDialog.Builder(this).setItems(items) { _, which ->
             when (which) {
                 0 -> startActivity(Intent(this, PromptsActivity::class.java))
-                1 -> ChromeVids.open(this)
+                1 -> openChromeWithPanel()
                 2 -> {
                     prefs.edit().putBoolean("chrome_mode", !chromeMode()).apply()
                     loadStart()
@@ -598,6 +613,10 @@ class MainActivity : AppCompatActivity() {
         val preview = v.findViewById<TextView>(R.id.scenesPreview)
         fileTarget = text
         v.findViewById<MaterialButton>(R.id.btnOpenFile).setOnClickListener { pickPromptFile() }
+        v.findViewById<MaterialButton>(R.id.btnPaste).setOnClickListener {
+            val t = clipboardText()
+            if (t.isBlank()) toast("الحافظة فارغة") else text.setText(t)
+        }
 
         text.setText(prefs.getString("q_text", ""))
         sec.setText(prefs.getInt("q_sec", 30).toString())
@@ -660,7 +679,7 @@ class MainActivity : AppCompatActivity() {
                     AlertDialog.Builder(this)
                         .setTitle("${st.map { it.scene.number }.distinct().size} مشهد جاهز ✓")
                         .setMessage("سيُفتح Vids في Chrome والمشهد الأول منسوخ. الصقه في حقل الوصف، وبعد تنزيل كل مقطع اضغط «التالي + نسخ» أسفل الشاشة.")
-                        .setPositiveButton("افتح Vids") { _, _ -> ChromeVids.open(this) }
+                        .setPositiveButton("افتح Vids") { _, _ -> openChromeWithPanel() }
                         .setNegativeButton("لاحقاً", null).show()
                 } else toast("افتح مشروعاً في Vids وانقر على حقل وصف الفيديو، ثم «نسخ وافتح Vids»")
             }
@@ -698,7 +717,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupRunner() {
         findViewById<MaterialButton>(R.id.btnInsert).setOnClickListener {
             val step = currentStep() ?: return@setOnClickListener
-            if (chromeMode()) { QueueStore.setIndex(this, stepIndex); ChromeVids.open(this); return@setOnClickListener }
+            if (chromeMode()) { QueueStore.setIndex(this, stepIndex); openChromeWithPanel(); return@setOnClickListener }
             insertIntoPage(step.prompt) { ok ->
                 if (ok && autoGenerate) main.postDelayed({ clickGenerate() }, 700)
                 else if (ok) toast("أُدخل ${step.label()} — اضغط إنشاء ثم نزّل المقطع")
@@ -754,7 +773,7 @@ class MainActivity : AppCompatActivity() {
         if (chromeMode()) {
             AlertDialog.Builder(this).setTitle("تحميل ${step.label()}")
                 .setMessage("في Vids داخل Chrome: افتح المقطع ← ⋮ ← تنزيل.\nيُحفظ في مجلد التنزيلات، ثم ادمج المقاطع من «دمج» مع «ترتيب حسب وقت التنزيل».")
-                .setPositiveButton("افتح Vids") { _, _ -> ChromeVids.open(this) }
+                .setPositiveButton("افتح Vids") { _, _ -> openChromeWithPanel() }
                 .setNegativeButton("حسناً", null).show()
             return
         }
