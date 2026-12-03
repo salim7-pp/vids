@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_scenes"
+        android:icon="@android:drawable/ic_menu_agenda"
+        android:title="@string/scenes" />
+    <item
+        android:id="@+id/nav_extend"
+        android:icon="@android:drawable/ic_media_ff"
+        android:title="@string/extend" />
+    <item
+        android:id="@+id/nav_frame"
+        android:icon="@android:drawable/ic_menu_camera"
+        android:title="@string/last_frame" />
+    <item
+        android:id="@+id/nav_merge"
+        android:icon="@android:drawable/ic_menu_add"
+        android:title="@string/merge" />
+    <item
+        android:id="@+id/nav_more"
+        android:icon="@android:drawable/ic_menu_more"
+        android:title="@string/more" />
+</menu>
