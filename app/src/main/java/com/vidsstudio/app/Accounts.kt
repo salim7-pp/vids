@@ -20,11 +20,20 @@ object Accounts {
 
     fun current(ctx: Context) = prefs(ctx).getInt("account_idx", 0)
 
-    fun urlFor(email: String): String =
-        "https://vids.google.com/?authuser=" + Uri.encode(email)
+    /**
+     * vids.google.com يُعيد التوجيه ويُسقط authuser فيبقى الحساب الافتراضي.
+     * لذلك نمرّ بمختار الحسابات من جوجل مع تحديد البريد، ثم نتابع مباشرة إلى Vids
+     * على docs.google.com/videos بنفس الحساب.
+     */
+    fun urlFor(email: String): String {
+        val target = "https://docs.google.com/videos/?authuser=" + Uri.encode(email)
+        return "https://accounts.google.com/AccountChooser" +
+            "?Email=" + Uri.encode(email) +
+            "&continue=" + Uri.encode(target)
+    }
 
     /** شاشة اختيار الحساب من جوجل (عند عدم وجود حسابات محفوظة) */
-    const val CHOOSER = "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fvids.google.com%2F"
+    const val CHOOSER = "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fdocs.google.com%2Fvideos%2F"
 
     fun open(ctx: Context, index: Int) {
         val l = list(ctx)
