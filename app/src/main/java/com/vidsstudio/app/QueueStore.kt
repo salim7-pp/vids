@@ -12,7 +12,7 @@ object QueueStore {
     fun steps(ctx: Context): List<Step> {
         val p = prefs(ctx)
         val s = p.getInt("q_sec", 30).coerceIn(1, ScenePlanner.MAX_SCENE_SECONDS)
-        val c = p.getInt("q_clip", 8).coerceIn(2, ScenePlanner.MAX_SCENE_SECONDS)
+        val c = p.getInt("q_clip2", 30).coerceIn(2, ScenePlanner.MAX_SCENE_SECONDS)
         val text = p.getString("q_text", "") ?: ""
         val scenes = ScenePlanner.parse(text, s)
         val ext = PromptStore.all(ctx).firstOrNull()?.body

@@ -17,7 +17,7 @@ import androidx.browser.customtabs.CustomTabsIntent
  */
 object ChromeVids {
 
-    fun open(ctx: Context, url: String = MainActivity.HOME) {
+    fun open(ctx: Context, url: String = MainActivity.HOME, copyScene: Boolean = true) {
         val colors = CustomTabColorSchemeParams.Builder()
             .setToolbarColor(0xFFF8FAFD.toInt())
             .setSecondaryToolbarColor(0xFFF8FAFD.toInt())
@@ -47,7 +47,7 @@ object ChromeVids {
             ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
 
-        if (QueueStore.isActive(ctx)) {
+        if (copyScene && QueueStore.isActive(ctx)) {
             val s = QueueStore.steps(ctx).getOrNull(QueueStore.index(ctx))
             if (s != null) {
                 copy(ctx, s.prompt)

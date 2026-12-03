@@ -91,7 +91,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="طول المقطع في Vids (ث)"
+                    android:text="تقسيم المشهد كل (ث) — 30 = بدون تقسيم"
                     android:textSize="12sp" />
 
                 <EditText
@@ -100,7 +100,7 @@
                     android:layout_height="wrap_content"
                     android:inputType="number"
                     android:maxLength="2"
-                    android:text="8" />
+                    android:text="30" />
             </LinearLayout>
         </LinearLayout>
 

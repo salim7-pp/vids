@@ -351,14 +351,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val overlayPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (android.provider.Settings.canDrawOverlays(this)) openChromeWithPanel()
-        else { toast("بدون الإذن تظهر الأزرار في الإشعار فقط"); ChromeVids.open(this) }
+        if (android.provider.Settings.canDrawOverlays(this)) openChromeWithPanel(copySceneOnOpen)
+        else { toast("بدون الإذن تظهر الأزرار في الإشعار فقط"); ChromeVids.open(this, copyScene = copySceneOnOpen) }
     }
 
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     /** يفتح Vids في Chrome مع لوحة أزرار المشاهد العائمة فوقه */
-    private fun openChromeWithPanel() {
+    /** false عند لصق البرومبت كاملاً في Vids: لا نستبدل الحافظة بالمشهد الأول */
+    private var copySceneOnOpen = true
+
+    private fun openChromeWithPanel(copyScene: Boolean = true) {
+        copySceneOnOpen = copyScene
         if (!android.provider.Settings.canDrawOverlays(this)) {
             AlertDialog.Builder(this)
                 .setTitle("إذن واحد مطلوب")
@@ -369,11 +373,11 @@ class MainActivity : AppCompatActivity() {
                         Uri.parse("package:$packageName")
                     ))
                 }
-                .setNegativeButton("بدون لوحة") { _, _ -> ChromeVids.open(this) }
+                .setNegativeButton("بدون لوحة") { _, _ -> ChromeVids.open(this, copyScene = copySceneOnOpen) }
                 .show()
             return
         }
-        ChromeVids.open(this)
+        ChromeVids.open(this, copyScene = copySceneOnOpen)
     }
 
     /** إذا كان طابور المشاهد يعمل، يُسمّى الملف حسب ترتيب المشهد */
@@ -620,13 +624,13 @@ class MainActivity : AppCompatActivity() {
 
         text.setText(prefs.getString("q_text", ""))
         sec.setText(prefs.getInt("q_sec", 30).toString())
-        clip.setText(prefs.getInt("q_clip", 8).toString())
+        clip.setText(prefs.getInt("q_clip2", 30).toString())
         style.setText(prefs.getString("q_style", ""))
         auto.isChecked = prefs.getBoolean("q_auto", false)
 
         fun build(): List<Step> {
             val s = (sec.text.toString().toIntOrNull() ?: 30).coerceIn(1, ScenePlanner.MAX_SCENE_SECONDS)
-            val c = (clip.text.toString().toIntOrNull() ?: 8).coerceIn(2, ScenePlanner.MAX_SCENE_SECONDS)
+            val c = (clip.text.toString().toIntOrNull() ?: 30).coerceIn(2, ScenePlanner.MAX_SCENE_SECONDS)
             val scenes = ScenePlanner.parse(text.text.toString(), s)
             return ScenePlanner.plan(scenes, c, style.text.toString(), extendTemplate(),
                 ScenePlanner.characterBible(text.text.toString()))
@@ -654,7 +658,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle("إنشاء المشاهد بالترتيب")
             .setView(v)
             .setPositiveButton("ابدأ", null)
-            .setNeutralButton("عرض الخطة", null)
+            .setNeutralButton("نسخ لـ Vids", null)
             .setNegativeButton("إلغاء", null)
             .create()
         d.setOnShowListener {
@@ -664,7 +668,7 @@ class MainActivity : AppCompatActivity() {
                 prefs.edit()
                     .putString("q_text", text.text.toString())
                     .putInt("q_sec", sec.text.toString().toIntOrNull() ?: 30)
-                    .putInt("q_clip", clip.text.toString().toIntOrNull() ?: 8)
+                    .putInt("q_clip2", clip.text.toString().toIntOrNull() ?: 30)
                     .putString("q_style", style.text.toString())
                     .putBoolean("q_auto", auto.isChecked)
                     .putBoolean("q_active", true)
@@ -684,11 +688,21 @@ class MainActivity : AppCompatActivity() {
                 } else toast("افتح مشروعاً في Vids وانقر على حقل وصف الفيديو، ثم «نسخ وافتح Vids»")
             }
             d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                val st = build()
-                val plan = st.joinToString("\n\n") { "▸ ${it.label()}\n${it.prompt}" }
-                AlertDialog.Builder(this).setTitle("الخطة (${st.size} مقطع)")
-                    .setMessage(plan.ifBlank { "لا مشاهد بعد" })
-                    .setPositiveButton("نسخ الكل") { _, _ -> copy(plan) }
+                val sSec = (sec.text.toString().toIntOrNull() ?: 30).coerceIn(1, ScenePlanner.MAX_SCENE_SECONDS)
+                val full = ScenePlanner.forVids(text.text.toString(), sSec, style.text.toString())
+                if (text.text.isBlank()) { toast("الصق البرومبت أولاً"); return@setOnClickListener }
+                AlertDialog.Builder(this).setTitle("البرومبت الجاهز لـ Vids")
+                    .setMessage(full)
+                    .setPositiveButton("📋 نسخ وفتح Vids") { _, _ ->
+                        prefs.edit().putString("q_text", text.text.toString()).apply()
+                        d.dismiss()
+                        main.postDelayed({
+                            copy(full)
+                            toast("نُسخ — الصقه في «إنشاء الفيديو» داخل Vids")
+                            openChromeWithPanel(copyScene = false)
+                        }, 150)
+                    }
+                    .setNeutralButton("نسخ فقط") { _, _ -> copy(full); toast("نُسخ البرومبت الجاهز") }
                     .setNegativeButton("إغلاق", null).show()
             }
         }
@@ -702,7 +716,7 @@ class MainActivity : AppCompatActivity() {
     private fun restoreQueue() {
         if (!prefs.getBoolean("q_active", false)) return
         val s = prefs.getInt("q_sec", 30).coerceIn(1, ScenePlanner.MAX_SCENE_SECONDS)
-        val c = prefs.getInt("q_clip", 8).coerceIn(2, ScenePlanner.MAX_SCENE_SECONDS)
+        val c = prefs.getInt("q_clip2", 30).coerceIn(2, ScenePlanner.MAX_SCENE_SECONDS)
         steps = QueueStore.steps(this)
         stepIndex = prefs.getInt("q_index", 0).coerceIn(0, (steps.size - 1).coerceAtLeast(0))
         autoGenerate = prefs.getBoolean("q_auto", false)
