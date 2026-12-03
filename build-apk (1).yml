@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,9 +29,20 @@ jobs:
           gradle-version: "8.11.1"
 
       - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          gradle :app:assembleDebug --no-daemon --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk VidsStudio.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: VidsStudio-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: VidsStudio.apk
+
+      # نشر الـ APK في صفحة Releases ليُنزَّل مباشرة من الهاتف
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: VidsStudio build ${{ github.run_number }}
+          files: VidsStudio.apk
+          make_latest: true
