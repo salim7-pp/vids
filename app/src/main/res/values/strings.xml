@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vids Studio</string>
+    <string name="merge_title">دمج المقاطع</string>
+    <string name="prompts_title">قوالب الأوامر</string>
+    <string name="scenes">مشاهد</string>
+    <string name="extend">تمديد</string>
+    <string name="merge">دمج</string>
+    <string name="last_frame">آخر لقطة</string>
+    <string name="more">المزيد</string>
+</resources>

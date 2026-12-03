@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- شريط أفلام مع زر تشغيل -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M34,38h40a4,4 0,0 1,4 4v24a4,4 0,0 1,-4 4h-40a4,4 0,0 1,-4 -4v-24a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#1A73E8" android:pathData="M49,46l14,8l-14,8z" />
+    <path android:fillColor="#1A73E8"
+        android:pathData="M34,41h4v4h-4zM34,51h4v4h-4zM34,61h4v4h-4zM70,41h4v4h-4zM70,51h4v4h-4zM70,61h4v4h-4z" />
+</vector>
